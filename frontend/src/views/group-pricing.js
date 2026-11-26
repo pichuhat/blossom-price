@@ -1,9 +1,10 @@
-import { LitElement, html, css } from 'lit';
-import { untrustedWarning, historicalTimestampInfo } from '../components/untrusted-warning.js';
+import { LitElement, html, css, nothing } from 'lit';
+import { allInfoIcons } from '../components/untrusted-warning.js';
 import { sharedStyles } from '../styles.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import DOMPurify from 'dompurify';
 import { communicator } from '../cross-communicator.js'
+import { createToast } from '../toast.js'
 
 export class ASView extends LitElement {
   static properties = {
@@ -19,7 +20,9 @@ export class ASView extends LitElement {
     activeMenu: {type: String},
     currentMaxValue: {type: String},
     isHistorical: {type: Boolean},
-    effectiveTimestamp: {type: String}
+    effectiveTimestamp: {type: String},
+    hasCustomNote: {type: Boolean},
+    customNote: {type: String}
   }
 
   constructor() {
@@ -44,6 +47,8 @@ export class ASView extends LitElement {
     this.currentMaxValue = "0"
     this.isHistorical = false
     this.effectiveTimestamp = this._toLocalInputValue()
+    this.hasCustomNote = false
+    this.customNote = ''
 
     this._openModal = this._openModal.bind(this)
     this._closeModal = this._closeModal.bind(this)
@@ -84,11 +89,11 @@ export class ASView extends LitElement {
         method: "GET",
         credentials: 'include'
       })
-      if (!response.ok) return window.alert("An error occurred.")
+      if (!response.ok) return createToast("An error occurred.", {variant: "warning", icon: "circle-exclamation"})
       const result = await response.json()
       this.tags = result
     } catch(e) {
-      window.alert("A crate fetch error occurred.")
+      createToast("A crate fetch error occurred.", {variant: "warning", icon: "circle-exclamation"})
     }
   }
 
@@ -99,11 +104,11 @@ export class ASView extends LitElement {
         method: "GET",
         credentials: 'include'
       })
-      if (!response.ok) return window.alert("An error occurred.")
+      if (!response.ok) return createToast("An error occurred.", {variant: "warning", icon: "circle-exclamation"})
       const result = await response.json()
       this.crates = result.result
     } catch(e) {
-      window.alert("A crate fetch error occurred.")
+      createToast("A crate fetch error occurred.", {variant: "warning", icon: "circle-exclamation"})
     }
   }
 
@@ -113,7 +118,6 @@ export class ASView extends LitElement {
     this.selectedCrate = params.get('crate') || false
     this.selectedTags = params.getAll('tags') || []
     const fetchURL = `/api/search/advanced?query=${query}${this.selectedServer != null ? `&selectedServer=${this.selectedServer}` : ""}${this.selectedCrate ? `&crate=${this.selectedCrate}` : ""}${this.selectedTags ? this.selectedTags.map(tag => `&tags=${tag}`).join('') : ""}`
-    console.log(fetchURL)
     try {
       const response = await fetch(fetchURL, {
         method: "GET",
@@ -149,6 +153,14 @@ export class ASView extends LitElement {
   _closeModal() {
     this.openSubmission = false;
     window.removeEventListener('keydown', this._handleShortcutKeydown)
+  }
+
+  get historicalEnabled() {
+    return localStorage.getItem('staff-historical-enabled') === 'true'
+  }
+
+  get customNoteEnabled() {
+    return localStorage.getItem('staff-note-enabled') === 'true'
   }
 
   static styles = [sharedStyles, css`
@@ -196,31 +208,6 @@ export class ASView extends LitElement {
     background-color: var(--color-border);
     height: 100%;
     }
-
-    .historical-controls {
-      margin: 0 auto 16px;
-      max-width: 420px;
-      text-align: center;
-    }
-
-    .historical-date {
-      display: block;
-      margin-top: 10px;
-    }
-
-    .historical-date input {
-      margin-top: 6px;
-      padding: 8px;
-      color: var(--color-text);
-      background: var(--color-background, #222);
-      border: 1px solid var(--color-border);
-      border-radius: 4px;
-    }
-
-    .historical-help {
-      display: block;
-      margin-top: 6px;
-    }
   `]
 
   _formatPrice(unformatted) {
@@ -236,11 +223,9 @@ export class ASView extends LitElement {
         const inputEl = this.shadowRoot.querySelector('#search').value
         const selectedCrate = this.shadowRoot.querySelector('#crate').value
         let selectedTags = this.shadowRoot.querySelector('#tags').value ? this.shadowRoot.querySelector('#tags').value.map(tag => tag.replaceAll("_", " ")) : []
-        console.log(selectedTags)
         if (selectedTags) {
         const e = selectedTags.map(tag => `&tags=${tag}`)
         selectedTags = e.join("")
-        console.log(e, selectedTags)
         }
         const path = `/~/grouppricing?query=${inputEl}${selectedCrate ? `&crate=${selectedCrate}` : ""}${selectedTags ? selectedTags : ""}`
         this.dispatchEvent(new CustomEvent('nav-requested', {
@@ -320,6 +305,18 @@ _sanitizeHTML(input) {
     this.effectiveTimestamp = event.target.value
   }
 
+  async _handleNoteToggle(event) {
+    this.hasCustomNote = event.target.checked
+    if (this.hasCustomNote) {
+      await this.updateComplete
+      this.shadowRoot.querySelector('#customNoteInput').focus()
+    }
+  }
+
+  _handleNoteInput(event) {
+    this.customNote = event.target.value
+  }
+
   _getMaxEffectiveDateTime() {
     const now = new Date()
     return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
@@ -330,14 +327,15 @@ _sanitizeHTML(input) {
     return new Date(minimum.getTime() - minimum.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   }
 
-  _handleShortcutKeydown(event) {
+  async _handleShortcutKeydown(event) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
 
     const path = event.composedPath()
     const target = path.find(element => element instanceof HTMLInputElement) || event.target
     const isDateInput = target instanceof HTMLInputElement && target.type === 'datetime-local'
     const priceInput = target instanceof HTMLInputElement && ['newprice', 'newMinPrice', 'newMaxPrice'].includes(target.id)
-    const isHistoricalSwitch = path.some(element => element instanceof HTMLElement && element.localName === 'wa-switch')
+    const noteInput = path.some(element => element instanceof HTMLElement && element.id === 'customNoteInput')
+    const isSwitch = path.some(element => element instanceof HTMLElement && element.localName === 'wa-switch')
     const isButton = path.some(element => element instanceof HTMLElement && element.localName === 'wa-button')
 
     if (event.key === 'Escape') {
@@ -348,8 +346,12 @@ _sanitizeHTML(input) {
 
     if (event.key === 'Enter') {
       if (isButton) return
-      if (target instanceof HTMLInputElement && !priceInput && !isDateInput && !isHistoricalSwitch) return
+      if (target instanceof HTMLInputElement && !priceInput && !isDateInput && !isSwitch) return
       event.preventDefault()
+      if (noteInput) {
+        this.shadowRoot.querySelector(this.activeMenu === 'range' ? '#newMinPrice' : '#newprice').focus()
+        return
+      }
       if (priceInput && target.id === 'newMinPrice') {
         this.shadowRoot.querySelector('#newMaxPrice').focus()
         return
@@ -358,16 +360,34 @@ _sanitizeHTML(input) {
       return
     }
 
+    if (noteInput) return
+
     if (event.key === 'h') {
+      if (!this.historicalEnabled) return
       event.preventDefault()
       this.isHistorical = !this.isHistorical
-      if (this.isHistorical) this.effectiveTimestamp = this._toLocalInputValue()
+      if (this.isHistorical) {
+        this.effectiveTimestamp = this._toLocalInputValue()
+        await this.updateComplete
+        this.shadowRoot.querySelector('#effectiveTimestamp').focus()
+      } else {
+        this.shadowRoot.querySelector(this.activeMenu === 'range' ? '#newMinPrice' : '#newprice').focus()
+      }
       return
     }
 
+    if (event.key === 'n') {
+      if (!this.customNoteEnabled) return
+      event.preventDefault()
+      this.hasCustomNote = !this.hasCustomNote
+      this.customNote = ''
+      await this.updateComplete
+      if (this.hasCustomNote) this.shadowRoot.querySelector('#customNoteInput').focus()
+    }
+
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    if (isDateInput) return
-    if (target instanceof HTMLInputElement && !priceInput && !isHistoricalSwitch) return
+    if (isDateInput || noteInput) return
+    if (target instanceof HTMLInputElement && !priceInput && !isSwitch) return
 
     if (priceInput) {
       const atStart = target.selectionStart === target.selectionEnd && target.selectionStart === 0
@@ -387,7 +407,7 @@ _sanitizeHTML(input) {
       return
     }
 
-    if (isHistoricalSwitch) event.preventDefault()
+    if (isSwitch) event.preventDefault()
 
     if (event.key === 'ArrowRight' && this.activeMenu === 'exact') {
       this._handleTabChange(event, 'range')
@@ -455,6 +475,8 @@ _sanitizeHTML(input) {
       price: price,
       is_range: !!isRange
     }
+    this.customNote = this.shadowRoot.querySelector('#customNoteInput')?.value
+    if (this.hasCustomNote && this.customNote) data.custom_note = this.customNote
     if (this.isHistorical) {
       const dateInput = this.shadowRoot.querySelector('#effectiveTimestamp')
       const effectiveDate = new Date(this.effectiveTimestamp)
@@ -493,15 +515,15 @@ _sanitizeHTML(input) {
     const result = await response.json()
 
     if (result.success) {
-      window.alert("Recommendation(s) submitted! Awaiting approval.")
+      createToast("Recommendation(s) submitted! Awaiting approval.", {variant: "success", icon: "circle-check"})
       this._closeModal();
     } else {
-      window.alert("An unknown error occurred.")
+      createToast("An unknown error occurred.", {variant: "danger", icon: "circle-xmark"})
       console.log(result.message)
     }
 
   } catch(err) {
-    window.alert("An error occurred.")
+    createToast("An error occurred.", {variant: "danger", icon: "circle-xmark"})
     console.error(err)
   } finally {
     this.loading = false;
@@ -526,10 +548,15 @@ _sanitizeHTML(input) {
       <wa-button variant="brand" value="exact" size="s" @click=${(e) => this._handleTabChange(e, 'exact')} ?disabled=${this.activeMenu === 'exact'}>Exact Price</wa-button>
       <wa-button variant="brand" value="range" size="s" @click=${(e) => this._handleTabChange(e, 'range')} ?disabled=${this.activeMenu === 'range'}>Price Range</wa-button>
       </wa-button-group></div>
-      <div class="historical-controls">
-        <wa-switch .checked=${this.isHistorical} @change=${this._handleHistoricalToggle} ?disabled=${this.loading}>Historical price</wa-switch>
-        <br><sub>Tip: press H to toggle.</sub>
+
+      <div class="historical-controls" ?hidden=${!this.historicalEnabled}>
+        <wa-switch .checked=${this.isHistorical} @change=${this._handleHistoricalToggle} ?disabled=${this.loading}>Historical price (H)</wa-switch>
         ${this.isHistorical ? html`<label class="historical-date">Effective Timestamp<input id="effectiveTimestamp" type="datetime-local" step="60" min=${this._getMinEffectiveDateTime()} max=${this._getMaxEffectiveDateTime()} .value=${this.effectiveTimestamp} @input=${this._handleEffectiveTimestampInput} ?required=${this.isHistorical} ?disabled=${this.loading}><small class="historical-help">Choose when this group price was valid. The submission time will still be recorded separately.</small></label>` : ''}
+      </div>
+
+      <div class="custom-note-controls" ?hidden=${!this.customNoteEnabled}>
+      <wa-switch .checked=${this.hasCustomNote} @change=${this._handleNoteToggle} ?disabled=${this.loading}>Add custom note (N)</wa-switch>
+      ${this.hasCustomNote ? html`<wa-textarea id="customNoteInput" with-count maxlength="100" label="Custom Note" resize="none" rows="3" @input=${this._handleNoteInput}></wa-textarea>` : nothing}
       </div>
       ${this.activeMenu == 'exact' ? html`
       <span class="bigText" id="priceDisplay">$${this._formatPrice(this._getReadValue()) || '-'}</span>
@@ -614,7 +641,7 @@ _sanitizeHTML(input) {
                     <div class="center">
                       <span class="priceAdd">${this._formatStr(this.servers[this.selectedServer])} Price${item.is_range ? ' Range' : ""}: </span><br>
                       <span class="price">$${this._formatPrice(item.price)}${item.is_range ? ` to $${this._formatPrice(item.max_price)}` : ''}</span><br>
-                      <sub>-${item.username}${untrustedWarning(item.author_id)}<br>${this._formatDate(item.recom_timestamp)}${historicalTimestampInfo(item.is_historical, item.real_timestamp)}</sub>
+                      <sub>-${item.username}<br>${this._formatDate(item.recom_timestamp)}<br>${allInfoIcons(item)}</sub>
                     </div>
                   ` : html`<sub>No price available :(</sub>`}
                   

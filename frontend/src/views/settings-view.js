@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { sharedStyles } from '../styles.js';
 import { communicator } from '../cross-communicator.js'
 import { createToast } from '../toast.js'
@@ -21,6 +21,10 @@ class SettingsView extends LitElement {
         return localStorage.getItem('theme') === null ? true : localStorage.getItem('theme') === 'dark'
     }
 
+    get pinkTheme() {
+        return localStorage.getItem('pink-theme') === 'true'
+    }
+
     get lowDetailMode() {
         return localStorage.getItem('LDM') === null ? true : localStorage.getItem('LDM') === 'true'
     }
@@ -35,6 +39,14 @@ class SettingsView extends LitElement {
 
     get toastPlacement() {
         return localStorage.getItem('toast-placement')
+    }
+
+    get historicalEnabled() {
+        return localStorage.getItem('staff-historical-enabled') === 'true'
+    }
+
+    get noteEnabled() {
+        return localStorage.getItem('staff-note-enabled') === 'true'
     }
 
     static styles = [sharedStyles, css`
@@ -104,10 +116,11 @@ class SettingsView extends LitElement {
         <div class="dashboard">
         <div class="fullcard">
         <span class="bigText">Settings</span>
-        <br><sub>This is a new/beta feature! Changes may not be shown immediately.</sub>
+        <br><sub>This is a beta feature! Changes may not be shown immediately.</sub>
         
         <div class="settings-box">
         <wa-switch ?disabled=${this.loading} ?checked=${this.darkMode} id="themeToggle" @change=${(e) => {this._updateSetting('theme', e.target.checked ? 'dark' : 'light'); e.target.checked ? document.documentElement.classList.add('wa-dark') : document.documentElement.classList.remove('wa-dark')}}>Dark Mode</wa-switch>
+        <wa-switch ?disabled=${this.loading} ?checked=${this.pinkTheme} id="pinkThemeToggle" @change=${(e) => {const enabled = e.target.checked; this._updateSetting('pink-theme', String(enabled)); document.documentElement.classList.toggle('wa-custom-pink', enabled)}}>Pink Theme</wa-switch>
         <wa-switch ?disabled=${this.loading} ?checked=${this.lowDetailMode} id="LDMToggle" @change=${(e) => {this._updateSetting('LDM', String(e.target.checked))}}>Low Detail Mode</wa-switch>
         
         <div style="min-width: 50%" class="self-center"><wa-select label="Item Display Type" ?disabled=${this.loading} @change=${(e) => this._updateSetting('viewType', e.target.value)}>
@@ -130,6 +143,11 @@ class SettingsView extends LitElement {
         <wa-option value="bottom-end" ?selected=${this.toastPlacement === 'bottom-end'}>Bottom Right</wa-option>
         </wa-select>
         </div>
+
+        ${this.user?.role === 'staff' || this.user?.role === 'admin' ? html`
+            <wa-switch ?disabled=${this.loading} ?checked=${this.historicalEnabled} id="historicalToggle" @change=${(e) => this._updateSetting('staff-historical-enabled', e.target.checked ? 'true':'false')}>Enable Historical Pricing</wa-switch>
+            <wa-switch ?disabled=${this.loading} ?checked=${this.noteEnabled} id="noteToggle" @change=${(e) => this._updateSetting('staff-note-enabled', e.target.checked ? 'true':'false')}>Enable Price Notes</wa-switch>
+            ` : nothing}
 
         <div ?hidden=${!this.user}>
         <wa-button ?disabled=${this.loading} ?loading=${this.loading && this.loadLocation == "logout"} @click=${this._logout} variant="brand"><wa-icon name="right-from-bracket" slot="start"></wa-icon>Log Out</wa-button>   

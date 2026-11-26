@@ -115,7 +115,7 @@ export class SpawnerView extends LitElement {
       justify-content: center;
     }
     .tag {
-      background-color: #bc4bc2;
+      background-color: var(--wa-color-pink-50);
       color: white;
       font-size: 80%;
       padding: 2px 8px;

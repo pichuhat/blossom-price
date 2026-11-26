@@ -1,7 +1,7 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import "../components/price-history.js"
-import { untrustedWarning, historicalTimestampInfo } from '../components/untrusted-warning.js';
+import { allInfoIcons } from '../components/untrusted-warning.js';
 import "./new-price-view.js"
 import { sharedStyles } from '../styles.js';
 
@@ -149,12 +149,7 @@ export class ItemView extends LitElement {
     }
 
   static styles = [sharedStyles, css`
-    .center {
-    text-align: center;
-    }
-    
     .dashboard {
-        margin-top: 20px;
         display: grid;
         grid-template-columns: max-content 1fr; 
         align-items: stretch; 
@@ -174,21 +169,32 @@ export class ItemView extends LitElement {
     box-shadow: 0 0 0 1px var(--color-border), 0 4px 16px var(--color-glow);
     }
 
-    .box img {
-    object-fit: contain;
-      min-width: 50%;
-      min-height: 50%;
+    .profile-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
     }
-    
-    .profile-column {
+
+    .profile-box h1 {
+        margin: 0;
+    }
+
+    .profile-box .tagbox {
+        padding: 0;
+    }
+
+    .profile-box img {
         display: block;
-        flex-shrink: 0;
+        max-width: 320px;
+        max-height: 360px;
+        object-fit: contain;
     }
     
     .market-column {
         display: flex;
-        flex-direction: column;  /* Stack cards vertically down the screen row by row */
-        gap: 20px;               /* Clean distribution margins between stacked content elements */
+        flex-direction: column;
+        gap: 20px;
         flex-grow: 1;
         height: 100%;
     }
@@ -198,12 +204,10 @@ export class ItemView extends LitElement {
     gap: 5px;
     flex-wrap: wrap;
     justify-content: center;
-    padding-top: 5px;
-    padding-bottom: 10px;
     }
 
     .tag {
-    background-color: #bc2bc4;
+    background-color: var(--wa-color-pink-50);
     color: white;
     font-size: 80%;
     text-transform: uppercase;
@@ -225,10 +229,6 @@ export class ItemView extends LitElement {
         font-size: 200%;
     }
 
-
-    .priceinfo {
-        
-    }
 
     .untrusted-warning {
         color: var(--wa-color-warning-fill-loud, #b7791f);
@@ -372,15 +372,14 @@ export class ItemView extends LitElement {
         <new-price .itemData=${this.itemData} .selectedServer=${this.selectedServer} .selectedItem=${this.item}></new-price>
         ` : ""}
     <div class="dashboard">
-<div class="profile-column">
-    <div class="box">
+    <div class="box profile-box">
     <wa-button-group orientation="horizontal"><wa-button size="s" variant="brand" ?disabled=${this.item === 1 || this.loading} @click=${this._back}><wa-icon name="angles-left"></wa-icon></wa-button><wa-button size="s" variant="brand" ?disabled=${this.item === 999065 || this.loading} @click=${this._next}><wa-icon name="angles-right"></wa-icon></wa-button></wa-button-group>
-    <h1 class="center">${this.itemData.item_name}</h1>
-    <div class="tagbox">
-        ${this.itemData.tags ? this.itemData.tags.map(tag => {
+    <h1>${this.itemData.item_name}</h1>
+    ${this.itemData.tags?.length ? html`<div class="tagbox">
+        ${this.itemData.tags.map(tag => {
             return html`<span class="tag">${tag}</span>`
-        }) : ""}
-    </div>
+        })}
+    </div>` : nothing}
     ${this.lowDataMode && !this.itemData.tags.includes('spawner') && !this.itemData.tags.includes('currency') ? html`
     <div class="give-preview-text-outer">
         <div class="give-preview-text w-100">
@@ -396,17 +395,16 @@ export class ItemView extends LitElement {
         />
     `}
     </div>
-</div>
 
 <div class="market-column">
     <div class="box nogrow full">
     <span class="priceAdd">${servers[this.selectedServer]} Price${this.itemData?.is_range ? " Range" : ''}: </span><br><span class="price priceAdd">$${this.properPricing ? `${this._formatPrice(this.itemData.price)}${this.itemData.is_range ? ` to $${this._formatPrice(this.itemData.max_price)}` : ""}` : "-"}</span><br>
-    <sub class="priceinfo">${this.properPricing ? html`- ${this.itemData.username}${untrustedWarning(this.itemData.author_id)}<br>${this._formatDate(this.itemData.recom_timestamp)}${historicalTimestampInfo(this.itemData.is_historical, this.itemData.real_timestamp)}` : "No price available :("}</sub>
-
+    <sub class="priceinfo">${this.properPricing ? html`- ${this.itemData.username}<br>${this._formatDate(this.itemData.recom_timestamp)}<br>${allInfoIcons(this.itemData)}` : "No price available :("}</sub>
+    ${this.itemData.custom_note ? html`<br><br><wa-callout variant="brand"><wa-icon slot="icon" name="square-pen"></wa-icon><strong>Custom Price Note</strong><br>${this.itemData.custom_note}</wa-callout>` : nothing }
     ${this.user && (this.user.role == "staff" || this.user.role == "admin") && !this.openPriceRecom ?
-        html`<br><br>${this.hasPending ?
-            html`<wa-callout variant="warning"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon><strong>${this.hasUserPending ? `You already have a pending price submission!` : `Another pending price submission already exists!`}</strong><br>Only submit another if you need to submit a different price.</wa-callout><br>` 
-            : ``}<wa-button ?disabled=${this.loading} pill variant="brand" size="s" @click=${this._openPrice}>Recommend New Price (FOR STAFF)</wa-button>` : ""}
+        html`${this.hasPending ?
+            html`<br><br><wa-callout variant="warning"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon><strong>${this.hasUserPending ? `You already have a pending price submission!` : `Another pending price submission already exists!`}</strong><br>Only submit another if you need to submit a different price.</wa-callout>`
+            : ``}<br><wa-button ?disabled=${this.loading} pill variant="brand" size="s" @click=${this._openPrice}>Recommend New Price (FOR STAFF)</wa-button>` : ""}
         <br><br><wa-button ?disabled=${this.loading || this.itemData.has_price_request || !this.user} pill size="xs" variant="brand" @click=${this._requestNewPrice}>${this.itemData.has_price_request ? html`<wa-icon slot="start" name="check"></wa-icon>Price Request Submitted` : this.user ? html`<wa-icon slot="start" name="hand"></wa-icon>Request Price${this.properPricing ? ` Change`: ` Set`}` : html`<wa-icon name="user-lock" slot="start"></wa-icon>Log in to Request Price`}</wa-button>
 
 </div>

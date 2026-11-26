@@ -15,7 +15,7 @@ export class AdvancedSearchParams extends LitElement {
     }
 
     wa-details::part(details) {
-    border: 1px #bc2bc4 solid;
+    border: 1px var(--wa-color-pink-50) solid;
     }
     `]
 

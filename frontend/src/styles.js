@@ -45,19 +45,6 @@ text-align: center;
 .forceLeft.noGap {
 margin-left: 0;
 }
-
-:host {
-  --wa-color-brand-fill-loud: #bc4bc2;   /* solid buttons/backgrounds */
-  --wa-color-brand-fill-normal: #f3d7f7; /* lighter fill */
-  --wa-color-brand-fill-quiet: #fcf6fd;  /* subtle fill */
-  --wa-color-brand-border-loud: #97319a;
-  --wa-color-brand-border-normal: #df8ce6;
-  --wa-color-brand-border-quiet: #f3d7f7;
-  --wa-color-brand-on-loud: white;       /* text on solid brand bg */
-  --wa-color-brand-on-normal: #97319a;
-  --wa-color-brand-on-quiet: #7d2a7e;
-  --wa-color-focus: #bc4bc2;
-}
   
 .forceAlign {
 display: flex;
@@ -67,22 +54,15 @@ align-items: center;
 .forceAlign wa-icon {
 vertical-align: middle;
 }
-    .navsearch {
-    background-color: var(--wa-color-brand-fill-normal);
-    border: 3px var(--wa-color-brand-border-loud) solid;
-    margin-right: 0;
-    padding: 3px;
-    border-right: none;
-    }
-    wa-input wa-icon {
-    transition: color 0.2s ease;
-    }
-    wa-input wa-icon:hover {
-    color: #d3d3d3;
-    }
-    .forceGap {
-    margin-top: 20px;
-    }
+wa-input wa-icon {
+  transition: color 0.2s ease;
+}
+wa-input wa-icon:hover {
+  color: #d3d3d3;
+}
+.forceGap {
+  margin-top: 20px;
+}
     .biggerText {
     font-size: 300%;
     font-weight: bold;
@@ -171,7 +151,7 @@ vertical-align: middle;
     margin-top: 0px;
     }
     .tag {
-      background-color: #bc4bc2;
+      background-color: var(--wa-color-pink-50);
       color: white;
       font-size: 80%;
       padding: 2px 8px;
@@ -388,7 +368,7 @@ td.dropdown .dropdown-content.flip-up {
     background-color: rgba(0,0,0,.2)
 }
 .forcecolor {
-    background-color: #bc2bc4 !important;
+    background-color: var(--wa-color-pink-50) !important;
 }
 
 .bigIcon {
@@ -429,5 +409,30 @@ width: 5ch;
 
 wa-tooltip {
 text-align: center;
+}
+
+.historical-controls .custom-note-controls {
+  margin: 0 auto 16px;
+  max-width: 420px;
+  text-align: center;
+}
+
+.historical-date {
+  display: block;
+  margin-top: 10px;
+}
+
+.historical-date input {
+  margin-top: 6px;
+  padding: 8px;
+  color: var(--color-text);
+  background: var(--color-background, #222);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+
+.historical-help {
+  display: block;
+  margin-top: 6px;
 }
 `

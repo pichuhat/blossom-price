@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { sharedStyles } from '../styles.js';
 import { createToast } from '../toast.js'
 
@@ -12,21 +12,26 @@ export class NewPrice extends LitElement {
         activeMenu: {type: String},
         currentMaxValue: {type: String},
         isHistorical: {type: Boolean},
-        effectiveTimestamp: {type: String}
+        effectiveTimestamp: {type: String},
+        hasCustomNote: {type: Boolean},
+        customNote: {type: String}
     }
 
     constructor() {
-        super()
-        this.loading = false;
-        this.selectedServer = null;
-        this.selectedItem = null;
-        this.itemData = null;
-        this.currentValue = "0";
-        this.activeMenu = 'exact'
-        this.currentMaxValue = "0"
-        this.isHistorical = false
-        this.effectiveTimestamp = this._toLocalInputValue()
-    this._handleShortcutKeydown = this._handleShortcutKeydown.bind(this)
+      super()
+      this.loading = false;
+      this.selectedServer = null;
+      this.selectedItem = null;
+      this.itemData = null;
+      this.currentValue = "0";
+      this.activeMenu = 'exact'
+      this.currentMaxValue = "0"
+      this.isHistorical = false
+      this.effectiveTimestamp = this._toLocalInputValue()
+      this.hasCustomNote = false
+      this.customNote = ''
+    
+      this._handleShortcutKeydown = this._handleShortcutKeydown.bind(this)
     }
 
   connectedCallback() {
@@ -138,6 +143,14 @@ export class NewPrice extends LitElement {
     }
   `]
 
+  get historicalEnabled() {
+    return localStorage.getItem('staff-historical-enabled') === 'true'
+  }
+
+  get customNoteEnabled() {
+    return localStorage.getItem('staff-note-enabled') === 'true'
+  }
+
   firstUpdated() {
     this.shadowRoot.getElementById("newprice").focus()
   }
@@ -159,6 +172,18 @@ export class NewPrice extends LitElement {
     this.effectiveTimestamp = event.target.value
   }
 
+  async _handleNoteToggle(event) {
+    this.hasCustomNote = event.target.checked
+    if (this.hasCustomNote) {
+      await this.updateComplete
+      this.shadowRoot.querySelector('#customNoteInput').focus()
+    }
+  }
+
+  _handleNoteInput(event) {
+    this.customNote = event.target.value
+  }
+
   _getMaxEffectiveDateTime() {
     const now = new Date()
     return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
@@ -169,14 +194,15 @@ export class NewPrice extends LitElement {
     return new Date(minimum.getTime() - minimum.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   }
 
-  _handleShortcutKeydown(event) {
+  async _handleShortcutKeydown(event) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
 
     const path = event.composedPath()
     const target = path.find(element => element instanceof HTMLInputElement) || event.target
     const isDateInput = target instanceof HTMLInputElement && target.type === 'datetime-local'
     const priceInput = target instanceof HTMLInputElement && ['newprice', 'newMinPrice', 'newMaxPrice'].includes(target.id)
-    const isHistoricalSwitch = path.some(element => element instanceof HTMLElement && element.localName === 'wa-switch')
+    const noteInput = path.some(element => element instanceof HTMLElement && element.id === 'customNoteInput')
+    const isSwitch = path.some(element => element instanceof HTMLElement && element.localName === 'wa-switch')
     const isButton = path.some(element => element instanceof HTMLElement && element.localName === 'wa-button')
 
     if (event.key === 'Escape') {
@@ -187,8 +213,12 @@ export class NewPrice extends LitElement {
 
     if (event.key === 'Enter') {
       if (isButton) return
-      if (target instanceof HTMLInputElement && !priceInput && !isDateInput && !isHistoricalSwitch) return
+      if (target instanceof HTMLInputElement && !priceInput && !isDateInput && !isSwitch) return
       event.preventDefault()
+      if (noteInput) {
+        this.shadowRoot.querySelector(this.activeMenu === 'range' ? '#newMinPrice' : '#newprice').focus()
+        return
+      }
       if (priceInput && target.id === 'newMinPrice') {
         this.shadowRoot.querySelector('#newMaxPrice').focus()
         return
@@ -197,16 +227,34 @@ export class NewPrice extends LitElement {
       return
     }
 
+    if (noteInput) return
+
     if (event.key === 'h') {
+      if (!this.historicalEnabled) return
       event.preventDefault()
       this.isHistorical = !this.isHistorical
-      if (this.isHistorical) this.effectiveTimestamp = this._toLocalInputValue()
+      if (this.isHistorical) {
+        this.effectiveTimestamp = this._toLocalInputValue()
+        await this.updateComplete
+        this.shadowRoot.querySelector('#effectiveTimestamp').focus()
+      } else {
+        this.shadowRoot.querySelector(this.activeMenu === 'range' ? '#newMinPrice' : '#newprice').focus()
+      }
       return
     }
 
+    if (event.key === 'n') {
+      if (!this.customNoteEnabled) return
+      event.preventDefault()
+      this.hasCustomNote = !this.hasCustomNote
+      this.customNote = ''
+      await this.updateComplete
+      if (this.hasCustomNote) this.shadowRoot.querySelector('#customNoteInput').focus()
+    }
+
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    if (isDateInput) return
-    if (target instanceof HTMLInputElement && !priceInput && !isHistoricalSwitch) return
+    if (isDateInput || noteInput) return
+    if (target instanceof HTMLInputElement && !priceInput && !isSwitch) return
 
     if (priceInput) {
       const atStart = target.selectionStart === target.selectionEnd && target.selectionStart === 0
@@ -226,7 +274,7 @@ export class NewPrice extends LitElement {
       return
     }
 
-    if (isHistoricalSwitch) event.preventDefault()
+    if (isSwitch) event.preventDefault()
 
     if (event.key === 'ArrowRight' && this.activeMenu === 'exact') {
       this._handleTabChange(event, 'range')
@@ -308,6 +356,9 @@ export class NewPrice extends LitElement {
       is_range: !!isRange
     }
 
+    this.customNote = this.shadowRoot.querySelector('#customNoteInput')?.value
+    if (this.hasCustomNote && this.customNote) data.custom_note = this.customNote
+
     if (this.isHistorical) {
       const dateInput = this.shadowRoot.querySelector('#effectiveTimestamp')
       const effectiveDate = new Date(this.effectiveTimestamp)
@@ -384,11 +435,17 @@ export class NewPrice extends LitElement {
       <wa-button variant="brand" value="exact" size="s" @click=${(e) => this._handleTabChange(e, 'exact')} ?disabled=${this.activeMenu === 'exact'}>Exact Price</wa-button>
       <wa-button variant="brand" value="range" size="s" @click=${(e) => this._handleTabChange(e, 'range')} ?disabled=${this.activeMenu === 'range'}>Price Range</wa-button>
       </wa-button-group></div>
-      <div class="historical-controls">
-        <wa-switch .checked=${this.isHistorical} @change=${this._handleHistoricalToggle} ?disabled=${this.loading}>Historical Price</wa-switch>
-        <br><sub>Tip: press H to toggle.</sub>
+      
+      <div class="historical-controls" ?hidden=${!this.historicalEnabled}>
+        <wa-switch .checked=${this.isHistorical} @change=${this._handleHistoricalToggle} ?disabled=${this.loading}>Historical price (H)</wa-switch>
         ${this.isHistorical ? html`<label class="historical-date">Effective Timestamp<input id="effectiveTimestamp" type="datetime-local" step="60" min=${this._getMinEffectiveDateTime()} max=${this._getMaxEffectiveDateTime()} .value=${this.effectiveTimestamp} @input=${this._handleEffectiveTimestampInput} ?required=${this.isHistorical} ?disabled=${this.loading}><small class="historical-help">Choose when this price was valid. The submission time will still be recorded separately.</small></label>` : ''}
       </div>
+      
+      <div class="custom-note-controls" ?hidden=${!this.customNoteEnabled}>
+        <wa-switch .checked=${this.hasCustomNote} @change=${this._handleNoteToggle} ?disabled=${this.loading}>Add custom note (N)</wa-switch>
+        ${this.hasCustomNote ? html`<wa-textarea id="customNoteInput" with-count maxlength="100" label="Custom Note" resize="none" rows="3" @input=${this._handleNoteInput}></wa-textarea>` : nothing}
+      </div>
+
       ${this.activeMenu == 'exact' ? html`
       <span class="bigText" id="priceDisplay">$${this._formatPrice(this._getReadValue()) || '-'}</span>
       <br><input id="newprice" @input=${this._handleInput} ?disabled=${this.loading}><br><br>

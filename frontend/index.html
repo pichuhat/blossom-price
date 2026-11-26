@@ -7,7 +7,7 @@
     <link rel="apple-touch-icon" href="/src/images/brand/main.png">
 
     <meta charset="UTF-8">
-    <meta name="keywords" content="BlossomPricer, pichuhat, blossom pricer">
+    <meta name="keywords" content="BlossomPricer, pichuhat, blossom pricer, blossomcraft prices, blossom craft prices">
     <meta name="author" content="pichuhat">
     <meta name="description" content="Community-run price tracker for BlossomCraft">
 
@@ -39,29 +39,36 @@
         document.documentElement.classList.add('wa-dark')
     }
 
+    if (localStorage.getItem('pink-theme') === 'true') {
+        document.documentElement.classList.add('wa-custom-pink')
+    }
+
     if (localStorage.getItem('LDM') === null) localStorage.setItem('LDM', 'true')
     if (localStorage.getItem('selectedServer') === null) localStorage.setItem('selectedServer', 'undefined')
     if (localStorage.getItem('viewType') === null) localStorage.setItem('viewType', 'standard')
     if (localStorage.getItem('toast-placement') === null) localStorage.setItem('toast-placement', 'top-end')
+
+    if (localStorage.getItem('staff-historical-enabled') === null) localStorage.setItem('staff-historical-enabled', 'false') // Shows historical pricing toggle
+    if (localStorage.getItem('staff-note-enabled') === null) localStorage.setItem('staff-note-enabled', 'false') //Shows custom note toggle for prices
 </script>
 
     <style>
         :root {
         --color-surface: #ffffff;
   --color-surface-raised: #f0f0f0;
-  --color-border: #c5a8c8;
-  --color-border-alt: #c5a8c8;
-  --color-border-forcelight: #c5a8c8;
+  --color-border: var(--wa-color-pink-80);
+  --color-border-alt: var(--wa-color-pink-80);
+  --color-border-forcelight: var(--wa-color-pink-80);
   --color-text: #111111;
   --color-text-muted: #555555;
   --color-price: #007a5e;
-  --color-navbar: #bc4bc2;
-  --color-navbar-hover: #831889;
+  --color-navbar: var(--wa-color-pink-50);
+  --color-navbar-hover: var(--wa-color-pink-40);
   --color-navbar-accent: transparent;
-  --color-dropdown-bg: #831889;
-  --color-dropdown-hover: #6b0d6b;
+  --color-dropdown-bg: var(--wa-color-pink-40);
+  --color-dropdown-hover: var(--wa-color-pink-30);
   --color-dropdown-border: transparent;
-  --color-tag-bg: #bc2bc4;
+  --color-tag-bg: var(--wa-color-pink-50);
   --color-tag-text: #ffffff;
   --color-glow: rgba(0, 0, 0, 0.08);
   --color-glow-hover: rgba(0, 0, 0, 0.14);
@@ -69,21 +76,35 @@
     .wa-dark {
   --color-surface: #161616;
   --color-surface-raised: #232323;
-  --color-border: #bc4bc2;
+  --color-border: var(--wa-color-pink-50);
   --color-border-alt: #444;
   --color-text: #f0f0f0;
   --color-text-muted: #aaaaaa;
-  --color-price: #e07be0;
+  --color-price: var(--wa-color-pink-70);
   --color-navbar: #0d0d0d;
-  --color-navbar-hover: #2a0a2e;
-  --color-navbar-accent: #bc4bc2;
+  --color-navbar-hover: var(--wa-color-pink-20);
+  --color-navbar-accent: var(--wa-color-pink-50);
   --color-dropdown-bg: #1a1a1a;
-  --color-dropdown-hover: #2a0a2e;
-  --color-dropdown-border: #bc4bc2;
-  --color-tag-bg: #bc2bc4;
+  --color-dropdown-hover: var(--wa-color-pink-20);
+  --color-dropdown-border: var(--wa-color-pink-50);
+  --color-tag-bg: var(--wa-color-pink-50);
   --color-tag-text: #ffffff;
-  --color-glow: rgba(188, 75, 194, 0.15);
-  --color-glow-hover: rgba(188, 75, 194, 0.25);
+  --color-glow: color-mix(in srgb, var(--wa-color-pink-50) 15%, transparent);
+  --color-glow-hover: color-mix(in srgb, var(--wa-color-pink-50) 25%, transparent);
+}
+
+html.wa-custom-pink {
+  --wa-color-pink-95: color-mix(in srgb, #bc2bc4 10%, white);
+  --wa-color-pink-90: color-mix(in srgb, #bc2bc4 20%, white);
+  --wa-color-pink-80: color-mix(in srgb, #bc2bc4 40%, white);
+  --wa-color-pink-70: color-mix(in srgb, #bc2bc4 60%, white);
+  --wa-color-pink-60: color-mix(in srgb, #bc2bc4 80%, white);
+  --wa-color-pink-50: #bc2bc4;
+  --wa-color-pink-40: color-mix(in srgb, #bc2bc4 80%, black);
+  --wa-color-pink-30: color-mix(in srgb, #bc2bc4 60%, black);
+  --wa-color-pink-20: color-mix(in srgb, #bc2bc4 40%, black);
+  --wa-color-pink-10: color-mix(in srgb, #bc2bc4 20%, black);
+  --wa-color-pink-05: color-mix(in srgb, #bc2bc4 10%, black);
 }
 
 @font-face {

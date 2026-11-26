@@ -13,7 +13,8 @@ const PRICE_COLUMNS = `
         p.server_id AS server,
         p.status AS status,
         p.is_range AS is_range,
-        p.max_price AS max_price`
+        p.max_price AS max_price,
+        p.custom_note AS custom_note`
 
 const USER_COLUMNS = `
         u.username AS username,

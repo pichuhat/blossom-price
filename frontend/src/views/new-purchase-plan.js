@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { sharedStyles } from '../styles.js';
-import { isUntrustedAuthor, untrustedWarning, untrustedPriceWarning, historicalTimestampInfo } from '../components/untrusted-warning.js';
+import { isUntrustedAuthor, untrustedPriceWarning, allInfoIcons } from '../components/untrusted-warning.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import DOMPurify from 'dompurify';
 
@@ -344,7 +344,7 @@ _navigateTo(path, event) {
               ${this.selectedItems.map(item => html`
                 <tr>
                 <td><span class="fake-h3">${this._decodeEscapedUnicode(item.item_name)}</span></td>
-                <td><span class="priceAdd">$${this._formatPrice(item.price)}${item.is_range ? ` to $${this._formatPrice(item.max_price)}` : ''}${untrustedWarning(item.author_id)}</span></td>
+                <td><span class="priceAdd">$${this._formatPrice(item.price)}${item.is_range ? ` to $${this._formatPrice(item.max_price)}` : ''}</span> ${allInfoIcons(item)}</td>
                 <td><wa-button-group><wa-button variant="brand" square size="s" @click=${() => this._countDown(item.id)} ?disabled=${this.loading || item.count <= 1}>−</wa-button><wa-button size="s" style="pointer-events: none; opacity: 1; tabindex: -1;" variant="brand">${item.count || 1}</wa-button><wa-button size="s" variant="brand" square ?disabled=${this.loading || item.count >= 10} @click=${(e) => this._countUp(item.id)}>+</wa-button></wa-button-group></td>
                 <td>${item.is_range ? html `<span class="price">$${(this._formatPrice((Number(item.price) + Number(item.max_price))/2 * (item.count || 1))) || '-'}</span><br><sub>Actual: $${this._formatPrice(Number(item.price) * (item.count || 1))} to $${this._formatPrice(Number(item.max_price) * (item.count || 1))}</sub>`
                 : html`<span class="price">$${this._formatPrice(Number(item.price) * (item.count || 1))}</span>`}</td>
@@ -397,7 +397,7 @@ _navigateTo(path, event) {
                     <div class="center">
                       <span class="priceAdd">${this._formatStr(this.servers[this.selectedServer])} Price${item.is_range ? ' Range' : ""}: </span><br>
                       <span class="price">$${this._formatPrice(item.price)}${item.is_range ? ` to $${this._formatPrice(item.max_price)}` : ''}</span><br>
-                      <sub>-${item.username}${untrustedWarning(item.author_id)}<br>${this._formatDate(item.recom_timestamp)}${historicalTimestampInfo(item.is_historical, item.real_timestamp)}</sub>
+                      <sub>-${item.username}<br>${this._formatDate(item.recom_timestamp)}<br>${allInfoIcons(item)}</sub>
                     </div>
                   ` : html`<sub>No price available :(</sub>`}
                   

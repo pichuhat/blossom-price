@@ -694,13 +694,19 @@ app.get('/api/allitems', async (req, res) => {
                 return res.status(400).json({success: false, message: parsedEffectiveTimestamp.error})
             }
 
+            const customNote = req.body.custom_note || null
+            if (customNote) {
+                if (typeof customNote !== 'string' || customNote.length > 100) return res.status(400).json({success: false, message: "Invalid custom note. It may be too long. (max. 100 chars)"})
+                if (matcher.hasMatch(customNote)) return res.status(418).json({success: false, message: "Word filter match on custom note: avoid using profanity in custom notes."})
+            }
+
             const sqlQuery = `
             INSERT INTO price_submissions (
-                item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp
+                item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp, custom_note
             )
-            VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7::timestamptz)
+            VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7::timestamptz, $8)
             `
-            const values = [input.item_id, input.server_id, req.session.user.id, normalizedPrice, isRange, maxPrice, parsedEffectiveTimestamp.value]
+            const values = [input.item_id, input.server_id, req.session.user.id, normalizedPrice, isRange, maxPrice, parsedEffectiveTimestamp.value, customNote]
 
             try {
                 await pgPool.query(sqlQuery, values)
@@ -742,19 +748,25 @@ app.get('/api/allitems', async (req, res) => {
                 [normalizedPrice, maxPrice] = [maxPrice, normalizedPrice]
             }
 
+            const customNote = req.body.custom_note || null
+            if (customNote) {
+                if (typeof customNote !== 'string' || customNote.length > 100) return res.status(400).json({success: false, message: "Invalid custom note. It may be too long. (max. 100 chars)"})
+                if (matcher.hasMatch(customNote)) return res.status(418).json({success: false, message: "Word filter match on custom note: avoid using profanity in custom notes."})
+            }
+
             const parsedEffectiveTimestamp = parseEffectiveTimestamp(input.effective_timestamp)
             if (parsedEffectiveTimestamp.error) {
                 return res.status(400).json({success: false, message: parsedEffectiveTimestamp.error})
             }
 
             const sqlQuery = `
-            INSERT INTO group_submissions (item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz)
+            INSERT INTO group_submissions (item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp, custom_note)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9)
             RETURNING *
             `
 
             const secondQuery = `
-            INSERT INTO price_submissions (group_id, item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp)
+            INSERT INTO price_submissions (group_id, item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp, custom_note)
             SELECT
               gs.group_id,
               i.id,
@@ -764,7 +776,8 @@ app.get('/api/allitems', async (req, res) => {
               gs.status,
               gs.is_range,
               gs.max_price,
-              gs.effective_timestamp
+              gs.effective_timestamp,
+              gs.custom_note
             FROM group_submissions gs
             CROSS JOIN LATERAL unnest(gs.item_id::INT[]) AS group_items(item_id)
             JOIN items i ON i.id = group_items.item_id
@@ -772,13 +785,13 @@ app.get('/api/allitems', async (req, res) => {
             `
 
             const altQuery = `
-            INSERT INTO price_submissions (item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz)
+            INSERT INTO price_submissions (item_id, server_id, submitted_by, price, status, is_range, max_price, effective_timestamp, custom_note)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9)
             RETURNING *
             `
 
             const effectiveTimestamp = parsedEffectiveTimestamp.value
-            const values = [itemIds, input.server_id, req.session.user.id, normalizedPrice, 'pending', isRange, maxPrice, effectiveTimestamp]
+            const values = [itemIds, input.server_id, req.session.user.id, normalizedPrice, 'pending', isRange, maxPrice, effectiveTimestamp, customNote]
             let client
             try {
                 client = await pgPool.connect()

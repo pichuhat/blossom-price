@@ -39,12 +39,12 @@ export class HomeView extends LitElement {
     border-radius: 5px;
     display: inline-block;
     text-decoration: none;
-    background-color: #bc4bc2;
+    background-color: var(--wa-color-pink-50);
     color: #ffffff;
     }
 
     button.select:hover {
-    background-color: #831889;
+    background-color: var(--wa-color-pink-40);
     }
 
     div.serverbox {

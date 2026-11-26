@@ -190,7 +190,7 @@ export class AllItemView extends LitElement {
       justify-content: center;
     }
     .tag {
-      background-color: #bc4bc2;
+      background-color: var(--wa-color-pink-50);
       color: white;
       font-size: 80%;
       padding: 2px 8px;
@@ -199,7 +199,7 @@ export class AllItemView extends LitElement {
     }
     .minibutton {
     color: white;
-    background-color: #bc2bc4;
+    background-color: var(--wa-color-pink-50);
     padding: 7px;
     border: none;
     transition: background-color 0.2s ease;
@@ -208,7 +208,7 @@ export class AllItemView extends LitElement {
     background-color: #aaaaaa;
     }
     .minibutton:hover {
-    background-color: #831889;
+    background-color: var(--wa-color-pink-40);
     }
     .minibutton:hover:disabled {
     background-color: #aaaaaa;
