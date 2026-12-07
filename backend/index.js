@@ -271,7 +271,7 @@ async function syncItems() {
             obj->>'ItemHTML' AS item_html,
             obj->>'RarityHuman' AS rarity_human,
             (NULLIF(obj->>'WinPercentage', ''))::NUMERIC AS win_chance,
-            ARRAY_REMOVE(
+            ARRAY_REMOVE(ARRAY_REMOVE(
                 ARRAY[
                     NULLIF(obj->>'TagPrimary', ''),
                     NULLIF(obj->>'TagSecondary', ''),
@@ -281,10 +281,10 @@ async function syncItems() {
                     NULLIF(obj->>'TagSenary', ''),
                     NULLIF(obj->>'TagSeptenary', '')
                 ], 
-                NULL
+                NULL), 'None'
             ) AS generated_tags,
             NOW() AS updated_at,
-            obj->>'ItemHuman' AS item_human,
+            COALESCE(NULLIF(obj->>'ItemHuman', ''), obj->>'ItemName') AS item_human,
             obj->>'ItemNameHTML' AS item_name_html
         FROM jsonb_array_elements($1::jsonb) AS obj
     ) subquery

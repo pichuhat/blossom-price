@@ -26,7 +26,7 @@ export class SiteFooter extends LitElement {
         render() {
             return html`
             <footer>
-            <sub>version 1.3.0 (November 26, 2026) &bull; created by pichuhat &bull; <a href="https://github.com/pichuhat/blossom-price" @click=${(e) => this._openInNewTab('https://github.com/pichuhat/blossom-price', e)}>source</a> &bull; <a href="#" @click=${(e) => this._openInNewTab('https://www.youtube.com/watch?v=xvFZjo5PgG0', e)}>get the mod</a></sub>
+            <sub>version 1.3.0 (November 26, 2026) &bull; created by pichuhat &bull; <a href="https://github.com/pichuhat/blossom-price" @click=${(e) => this._openInNewTab('https://github.com/pichuhat/blossom-price', e)}>source</a> &bull; <a href="https://www.curseforge.com/minecraft/mc-mods/blossompricer" @click=${(e) => this._openInNewTab('https://www.curseforge.com/minecraft/mc-mods/blossompricer', e)}>get the mod</a></sub>
             </footer>
             `
         }
