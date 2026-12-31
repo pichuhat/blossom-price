@@ -3,6 +3,7 @@ import { sharedStyles } from '../styles.js';
 import { isUntrustedAuthor, untrustedPriceWarning, allInfoIcons } from '../components/untrusted-warning.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import DOMPurify from 'dompurify';
+import '../components/advanced-params.js'
 
 export class ASView extends LitElement {
   static properties = {
@@ -35,10 +36,12 @@ export class ASView extends LitElement {
   connectedCallback() {
     super.connectedCallback()
     this._fetchAll()
+    this.addEventListener('trigger-advanced-search', this._handleAdvancedSearch)
   }
 
   disconnectedCallback() {
     super.disconnectedCallback()
+    this.removeEventListener('trigger-advanced-search', this._handleAdvancedSearch)
   }
 
   _decodeEscapedUnicode(value) {
@@ -83,12 +86,14 @@ export class ASView extends LitElement {
     }
   }
 
-  async _fetchItems() {
-    const params = new URLSearchParams(window.location.search)
+  async _fetchItems(searchParams = window.location.search) {
+    const params = new URLSearchParams(searchParams)
     const query = params.get('query')
     this.selectedCrate = params.get('crate') || false
     this.selectedTags = params.getAll('tags') || []
-    const fetchURL = `/api/search/advanced?query=${query}${this.selectedServer != null ? `&selectedServer=${this.selectedServer}` : ""}${this.selectedCrate ? `&crate=${this.selectedCrate}` : ""}${this.selectedTags ? this.selectedTags.map(tag => `&tags=${tag}`).join('') : ""}`
+    if (query !== null) params.set('query', query)
+    if (this.selectedServer != null) params.set('selectedServer', this.selectedServer)
+    const fetchURL = `/api/search/advanced?${params}`
     console.log(fetchURL)
     try {
       const response = await fetch(fetchURL, {
@@ -105,6 +110,15 @@ export class ASView extends LitElement {
     } catch(err) {
       console.error("Error loading advanced search: " + err)
     }
+  }
+
+  _handleAdvancedSearch(event) {
+    const params = new URLSearchParams(event.detail.params)
+    this.dispatchEvent(new CustomEvent('nav-requested', {
+      detail: {path: `/~/purchaseplan/new?${params}`}, bubbles: true, composed: true
+    }))
+    this.loading = true
+    this._fetchItems(params).finally(() => this.loading = false)
   }
 
   _formatStr(str) {
@@ -159,6 +173,10 @@ export class ASView extends LitElement {
     }
 
     async updated(changedProperties) {
+  if (!this._hasCompletedInitialUpdate) {
+    this._hasCompletedInitialUpdate = true
+    return
+  }
   if (changedProperties.has('selectedServer')) {
     this.loading = true;
     await this._fetchItems()
@@ -360,21 +378,7 @@ _navigateTo(path, event) {
 
       <div class="center outerbox">
         <h1>Find Items</h1>
-        <div class="ASparams">
-          ${this.truncated && !this.loading ? html`<wa-callout variant="warning"><wa-icon slot="icon" name="triangle-exclamation"></wa-icon><strong>Search Results Limited</strong><br>This search was limited to 150 items. Don't worry, this is a temporary fix!</wa-callout><br>` : ''}
-          <wa-input label="Search Term" id="search" placeholder="Search..." autocomplete="off" ?disabled=${this.loading} value=${new URLSearchParams(window.location.search).get('query')}></wa-input>
-          <br>
-          <wa-select label="Crate" id="crate" value=${this.selectedCrate || ""} ?disabled=${this.loading}>
-            <wa-option value="" ?selected=${!this.selectedCrate}>All</wa-option>
-            ${this.crates.map(crate => html`<wa-option value=${crate.id} ?selected=${this.selectedCrate == crate.id}>${crate.CrateName}</wa-option>`)}
-          </wa-select>
-          <br>
-          <wa-select label="Tags" id="tags" value=${this.selectedTags.join(' ')} placeholder="Select tags..." multiple with-clear ?disabled=${this.loading}>
-            ${this.tags.map(tag => html`<wa-option value=${tag.replaceAll(" ", "_")} ?selected=${this.selectedTags.includes(tag)}>${tag}</wa-option>`)}
-          </wa-select>
-          <br>
-          <wa-button @click=${this._search} variant="brand" ?disabled=${this.loading} ?loading=${this.loading}>Search</wa-button>
-        </div>
+        <advanced-search-params .autoSearch=${false} .loading=${this.loading} .truncated=${this.truncated}></advanced-search-params>
       </div>
 
       ${this.loading ? "" : html`

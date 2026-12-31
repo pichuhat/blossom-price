@@ -30,12 +30,14 @@ export class AdvancedSearchParams extends LitElement {
         truncated: {type: Boolean},
         crates: {type: Array, state: true},
         tags: {type: Array, state: true},
-        additionalsOpen: {type: Boolean, state: true}
+        additionalsOpen: {type: Boolean, state: true},
+        autoSearch: {type: Boolean}
     }
 
     constructor() {
         super()
         this.loading = false;
+        this.autoSearch = false
         this.query = ''
         this.selectedCrate = null
         this.selectedTags = []
@@ -69,8 +71,9 @@ export class AdvancedSearchParams extends LitElement {
       this.tags = tags
       this.crates = crates
 
-      if (this._hasInitialParams) {
+      if (this.autoSearch && this._hasInitialParams) {
         this.dispatchEvent(new CustomEvent('trigger-advanced-search', {bubbles: true, composed: true, detail: {params: this._buildSearchParams()}}))
+        console.log("auto-search")
       } else {
         this.loading = false;
       }
@@ -130,6 +133,7 @@ export class AdvancedSearchParams extends LitElement {
       const params = this._buildSearchParams()
       history.pushState(null, '', `?${params}`)
       this.dispatchEvent(new CustomEvent('trigger-advanced-search', {bubbles: true, composed: true, detail: {params}}))
+      console.log("regular search")
     }
 
     _buildSearchParams() {

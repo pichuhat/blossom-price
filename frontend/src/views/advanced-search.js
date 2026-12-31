@@ -106,7 +106,7 @@ _getReadValue(price) {
     <div class="center outerbox">
     <h1>Advanced Search${this.items && this.items.length > 0 ? " Results" : ""} (BETA)</h1>
 
-    <advanced-search-params .selectedServer=${this.selectedServer} .truncated=${this.truncated} .loading=${this.loading}></advanced-search-params>
+    <advanced-search-params .autoSearch=${true} .selectedServer=${this.selectedServer} .truncated=${this.truncated} .loading=${this.loading}></advanced-search-params>
 
       ${this.loading ? html`<div class="grid"><wa-spinner></wa-spinner></div>` : html`
         ${this.items && this.items.length > 0 ? html`

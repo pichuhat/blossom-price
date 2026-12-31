@@ -995,38 +995,59 @@ app.get('/api/allitems', async (req, res) => {
         const input = req.query.query
         const server = req.query.selectedServer
         if (!input || (server && isNaN(Number(server)))) return res.status(400).json({success: false, message: "Missing or invalid search param", result: null})
+
+        //strictly require anything in quotes
+        const quotedPhrases = []
+        const unquotedInput = String(input).replace(/"([^"]+)"/g, (_, phrase) => {
+            const trimmedPhrase = phrase.trim()
+            if (trimmedPhrase) quotedPhrases.push(trimmedPhrase)
+            return ' '
+        }).trim()
+        const values = [input]
+        const phraseConditions = quotedPhrases.map(phrase => {
+            const placeholder = `$${values.length + 1}`
+            values.push(`%${phrase}%`)
+            return `i.item_name ILIKE ${placeholder}`
+        })
+        const trueMatchPlaceholder = `$${values.length + 1}`
+        values.push(`%${String(input).replace(/"/g, '').trim()}%`)
+        const serverPlaceholder = `$${values.length + 1}`
+
+        if (server) values.push(Number(server))
+        const searchConditions = [
+            unquotedInput ? `(to_tsvector('simple', item_human) @@ plainto_tsquery('simple', $1)
+                OR to_tsvector('english', item_human) @@ plainto_tsquery('english', $1))` : null,
+            ...phraseConditions
+        ].filter(Boolean).join(' AND ')
         const sqlQuery = `
         SELECT * FROM (
             SELECT DISTINCT ON (i.id)
                 i.*,
-                CASE 
+                CASE
                     WHEN to_tsvector('simple', item_human) @@ plainto_tsquery('simple', $1) THEN 'exact'
                     ELSE 'fuzzy'
-                END as match_type${server ? `,
+                END as match_type,
+                (i.item_name ILIKE ${trueMatchPlaceholder}) AS true_match${server ? `,
             ${common_pg.ITEM_DATA_REQUESTS.PRICE_COLUMNS},
             ${common_pg.ITEM_DATA_REQUESTS.USER_COLUMNS}
             ` : ``}
             FROM items i
             ${server ? `
-            ${common_pg.PRICE_REQUESTS.ACCEPTED_PRICE_JOIN('$2')}
+            ${common_pg.PRICE_REQUESTS.ACCEPTED_PRICE_JOIN(serverPlaceholder)}
             ` : ``}
-            WHERE 
-                to_tsvector('simple', item_human) @@ plainto_tsquery('simple', $1)
-                OR 
-                to_tsvector('english', item_human) @@ plainto_tsquery('english', $1)
+            WHERE ${searchConditions || 'TRUE'}
             ORDER BY ${server ? common_pg.PRICE_REQUESTS.LATEST_PER_ITEM_ORDER : 'i.id'}
         ) as search_results
-        ORDER BY 
-            CASE 
-                WHEN match_type = 'exact' THEN 1 
+        ORDER BY
+            CASE
+                WHEN true_match THEN 0
+                WHEN match_type = 'exact' THEN 1
                 ELSE 2 
             END, id ASC
         LIMIT 151;
         `
 
         try {
-            const values = [input]
-            if (server) values.push(server)
             const result = await pgPool.query(sqlQuery, values)
             const truncated = result.rows.length > 150
             res.status(200).json({success: true, result: result.rows, truncated: truncated})
@@ -1065,11 +1086,23 @@ app.get('/api/allitems', async (req, res) => {
       const maxPrice = req.query.maxPrice ? Number(req.query.maxPrice) : false
       const pricedOnly = req.query.pricedOnly
         if ((server !== false && ![0,1,2,3].includes(server)) || (crate && isNaN(crate)) || (minPrice && (isNaN(minPrice) || !Number.isInteger(minPrice))) || (maxPrice && (isNaN(maxPrice) || !Number.isInteger(maxPrice))) || tags.length > 50) return res.status(400).json({success: false, message: "Missing or invalid search param", result: null})
-        // 1. Initialize the values array and the counter
 const values = input ? [input] : [];
 let paramIndex = input ? 2 : 1;
 
-// 2. Build the query pieces dynamically
+//anything in quotes becomes strictly required
+const quotedPhrases = [];
+const unquotedInput = input ? String(input).replace(/"([^"]+)"/g, (_, phrase) => {
+    const trimmedPhrase = phrase.trim();
+    if (trimmedPhrase) quotedPhrases.push(trimmedPhrase);
+    return ' ';
+}).trim() : '';
+const phraseConditions = quotedPhrases.map(phrase => {
+    const placeholder = `$${paramIndex}`;
+    values.push(`%${phrase}%`);
+    paramIndex++;
+    return `i.item_name ILIKE ${placeholder}`;
+});
+
 let serverCondition = "";
 if (server) {
     serverCondition = common_pg.PRICE_REQUESTS.ACCEPTED_PRICE_JOIN(`$${paramIndex}`);
@@ -1111,8 +1144,9 @@ if (serverCondition && pricedOnly) pricedOnlyCondition = "p.price IS NOT NULL"
 const selectedColumns = serverCondition ? common_pg.ITEM_DATA_REQUESTS.SELECTED_COLUMNS.WITH_SERVER : common_pg.ITEM_DATA_REQUESTS.SELECTED_COLUMNS.NO_SERVER
 
 const conditions = [
-    input ? `(to_tsvector('simple', item_human) @@ plainto_tsquery('simple', $1)
+    unquotedInput ? `(to_tsvector('simple', item_human) @@ plainto_tsquery('simple', $1)
         OR to_tsvector('english', item_human) @@ plainto_tsquery('english', $1))` : null,
+    ...phraseConditions,
     crateCondition,
     tagCondition,
     minPriceCondition,
@@ -1122,18 +1156,24 @@ const conditions = [
 
 const filters = conditions ? `WHERE ${conditions}` : ''
 
+const trueMatchPlaceholder = input ? `$${paramIndex}` : null;
+if (input) {
+    values.push(`%${String(input).replace(/"/g, '').trim()}%`);
+    paramIndex++;
+}
+
 const inputFilter = input ? `,
         CASE 
             WHEN to_tsvector('simple', item_human) @@ plainto_tsquery('simple', $1) THEN 'exact'
             ELSE 'fuzzy'
-        END as match_type
+        END as match_type,
+        (i.item_name ILIKE ${trueMatchPlaceholder}) AS true_match
 ` : ''
 
 const ordering = input
-  ? `ORDER BY CASE WHEN match_type = 'exact' THEN 1 ELSE 2 END, id ASC`
+  ? `ORDER BY CASE WHEN true_match THEN 0 WHEN match_type = 'exact' THEN 1 ELSE 2 END, id ASC`
   : `ORDER BY id ASC`
 
-// 3. Construct the final SQL string
 const sqlQuery = `
 SELECT * FROM (
     SELECT DISTINCT ON (i.id)
